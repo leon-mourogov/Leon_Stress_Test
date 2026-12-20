@@ -30,7 +30,14 @@ st.subheader("Journal des exécutions")
 st.dataframe(runs[["as_of", "status", "duration_s", "n_warnings", "message"]], hide_index=True)
 
 st.subheader("Télécharger un rapport")
-day = st.selectbox("Date", sorted(ok["as_of"].unique(), reverse=True))
+produced = runs[runs["status"].isin(["OK", "PARTIAL"])]  # un rapport incomplet produit aussi ses fichiers
+if produced.empty:
+    st.info("Aucun rapport produit : toutes les exécutions en base sont en échec.")
+    st.stop()
+day = st.selectbox("Date", sorted(produced["as_of"].unique(), reverse=True))
 folder = settings().paths.reports / day.isoformat()
-for f in sorted(folder.glob("risk_report_*")):
+files = sorted(folder.glob("risk_report_*"))
+if not files:
+    st.info(f"Fichiers du {day:%d/%m/%Y} introuvables dans {folder}.")
+for f in files:
     st.download_button(f"Télécharger {f.name}", f.read_bytes(), file_name=f.name, key=f.name)

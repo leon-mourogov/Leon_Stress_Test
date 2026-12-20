@@ -109,3 +109,8 @@ def test_same_series_in_two_files_is_refused(reference):
 )
 def test_canonical_names(raw, expected):
     assert canonical_name(raw) == expected
+
+
+def test_old_xls_format_is_refused_with_a_clear_message():
+    with pytest.raises(DataQualityError, match=r"\.xls .*\.xlsx"):
+        read_price_file(b"\xd0\xcf\x11\xe0", name="prix.xls")

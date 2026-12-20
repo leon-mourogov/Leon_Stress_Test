@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from quantlab.errors import ConfigError
 from quantlab.risk.scenario import Scenario
 
 
@@ -16,22 +17,52 @@ def _curve_shock(value):
 
 
 def load_scenarios(path):
-    specs = json.loads(Path(path).read_text(encoding="utf-8"))
+    """Scénarios JSON -> liste de Scenario. Toute anomalie du fichier est une ConfigError."""
+    path = Path(path)
+    if not path.exists():
+        raise ConfigError(f"Fichier de scénarios introuvable : {path}")
+    try:
+        specs = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise ConfigError(f"{path.name} : JSON invalide ligne {e.lineno} ({e.msg})") from e
+    if not isinstance(specs, list):
+        raise ConfigError(f"{path.name} : une liste de scénarios est attendue")
     scenarios = []
-    for s in specs:
-        scenarios.append(
-            Scenario(
-                name=s["name"],
-                spot_shocks=s.get("spot_shocks", {}),
-                vol_shocks=s.get("vol_shocks", {}),
-                curve_shocks={ccy: _curve_shock(v) for ccy, v in s.get("curve_shocks", {}).items()},
-                description=s.get("description", ""),
+    for i, s in enumerate(specs, start=1):
+        try:
+            scenarios.append(
+                Scenario(
+                    name=s["name"],
+                    spot_shocks=s.get("spot_shocks", {}),
+                    vol_shocks=s.get("vol_shocks", {}),
+                    curve_shocks={ccy: _curve_shock(v) for ccy, v in s.get("curve_shocks", {}).items()},
+                    description=s.get("description", ""),
+                )
             )
-        )
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            raise ConfigError(f"{path.name}, scénario n°{i} : {type(e).__name__} {e}") from e
     names = [s.name for s in scenarios]
     if len(names) != len(set(names)):
-        raise ValueError("Noms de scénarios en double")
+        raise ConfigError(f"{path.name} : noms de scénarios en double")
     return scenarios
+
+
+def load_limits(path):
+    """Limites JSON {métrique: limite > 0}. Toute anomalie du fichier est une ConfigError."""
+    path = Path(path)
+    if not path.exists():
+        raise ConfigError(f"Fichier de limites introuvable : {path}")
+    try:
+        limits = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise ConfigError(f"{path.name} : JSON invalide ligne {e.lineno} ({e.msg})") from e
+    if not isinstance(limits, dict):
+        raise ConfigError(f"{path.name} : un objet {{métrique: limite}} est attendu")
+    numeric = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    bad = {k: v for k, v in limits.items() if not numeric(v) or v <= 0}
+    if bad:
+        raise ConfigError(f"{path.name} : limites non numériques ou non positives {bad}")
+    return {k: float(v) for k, v in limits.items()}
 
 
 def worst_window(prices, horizon=20):

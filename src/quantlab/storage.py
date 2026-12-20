@@ -88,7 +88,9 @@ def read_prices(engine, series, start=None, end=None):
     wide = df.pivot(index="date", columns="series", values="value")
     # pandas 3 : des objets date donnent datetime64[s], un CSV donne datetime64[us] -> on harmonise
     wide.index = pd.to_datetime(wide.index).as_unit("us")
-    return wide[list(series)]
+    wide.index.name = "date"
+    # reindex (et non wide[series]) : aucune ligne sur la période -> tableau vide, pas de KeyError
+    return wide.reindex(columns=list(series))
 
 
 def save_metrics(engine, as_of: date, values: dict):

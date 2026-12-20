@@ -46,12 +46,21 @@ def make_sample_data(folder="data", seed=2287, end="2025-12-31"):
     return df
 
 
-if __name__ == "__main__":
-    import sys
+def main(argv=None):
+    import argparse
 
-    # python -m quantlab.make_sample_data [dossier] [date de fin | today]
-    folder = sys.argv[1] if len(sys.argv) > 1 else "data"
-    end = sys.argv[2] if len(sys.argv) > 2 else "2025-12-31"
-    df = make_sample_data(folder, end=end)
+    p = argparse.ArgumentParser(
+        prog="python -m quantlab.make_sample_data",
+        description="Écrit des données de marché synthétiques (fx.csv, spx.csv) dans un dossier.",
+    )
+    p.add_argument("folder", nargs="?", default="data", help="dossier de sortie (défaut : data)")
+    p.add_argument("end", nargs="?", default="2025-12-31", help="date de fin AAAA-MM-JJ, ou today")
+    args = p.parse_args(argv)
+    df = make_sample_data(args.folder, end=args.end)
     first, last = df.index[0], df.index[-1]
-    print(f"Fichiers créés dans {folder}/ : fx.csv, spx.csv ({first:%Y-%m-%d} -> {last:%Y-%m-%d})")
+    print(f"Fichiers créés dans {args.folder}/ : fx.csv, spx.csv ({first:%Y-%m-%d} -> {last:%Y-%m-%d})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

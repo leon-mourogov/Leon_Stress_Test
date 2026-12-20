@@ -8,7 +8,6 @@ Chaque étape reçoit le contexte et l'enrichit. Une étape BLOQUANTE qui échou
 """
 
 import copy
-import json
 import logging
 import pickle
 import sys
@@ -27,8 +26,9 @@ from quantlab.market.curve import YieldCurve
 from quantlab.market.data import MarketData
 from quantlab.market.importer import load_price_files
 from quantlab.pipelines.cli import EXIT_FAILED, EXIT_OK, EXIT_PARTIAL, parse_args, previous_business_day
+from quantlab.pricing.instruments import FXOption
 from quantlab.risk.engine import Position, load_book, run_stress, to_base
-from quantlab.risk.library import load_scenarios
+from quantlab.risk.library import load_limits, load_scenarios
 from quantlab.risk.scenario import BASE
 from quantlab.risk.var import historical_scenarios, pnl_distribution, var_es
 from quantlab.storage import get_engine, log_run, read_prices, save_metrics, upsert_prices
@@ -59,7 +59,7 @@ def step_inputs(ctx):
     p = ctx.settings.paths
     ctx.data["book"] = load_book(p.book)
     ctx.data["scenarios"] = [BASE] + load_scenarios(p.scenarios)
-    ctx.data["limits"] = json.loads(Path(p.limits).read_text(encoding="utf-8"))
+    ctx.data["limits"] = load_limits(p.limits)
 
 
 def step_market(ctx):
@@ -68,12 +68,16 @@ def step_market(ctx):
     md = MarketData(ctx.as_of, m.spots, m.vols, {ccy: curve(r) for ccy, r in m.rates.items()}, m.div_yields)
     missing = {}
     for p in ctx.data["book"]:  # contrôle de complétude : chaque sous-jacent du book a un spot et une vol
-        u = p.instrument.underlying
-        if u not in md.spots or u not in md.vols:
-            missing.setdefault(u, []).append(p.id)
+        ins = p.instrument
+        u = ins.underlying
+        absent = [] if u in md.spots and u in md.vols else [f"spot ou vol {u}"]
+        ccys = {ins.ccy} | ({u[:3], u[3:]} if isinstance(ins, FXOption) else set())  # courbes utilisées
+        absent += [f"taux {c}" for c in sorted(ccys) if c not in md.curves]
+        for item in absent:
+            missing.setdefault(item, []).append(p.id)
     if missing:
         detail = ", ".join(f"{u} (positions {', '.join(ids)})" for u, ids in missing.items())
-        raise MarketDataError(f"Spot ou vol manquant pour {detail}")
+        raise MarketDataError(f"Donnée de marché manquante : {detail}")
     ctx.data["md"] = md
 
 

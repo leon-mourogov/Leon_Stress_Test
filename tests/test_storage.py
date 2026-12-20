@@ -47,3 +47,9 @@ def test_failed_batch_writes_nothing(engine, px):
     with pytest.raises(IntegrityError):
         upsert_prices(engine, bad, "bad")
     assert count_rows(engine, prices) == 0  # la transaction a tout annulé
+
+
+def test_read_prices_before_any_data_is_empty_not_keyerror(engine, px):
+    upsert_prices(engine, px, "test")
+    out = read_prices(engine, ["EURUSD", "SPX"], end="2000-01-01")
+    assert out.empty and list(out.columns) == ["EURUSD", "SPX"]

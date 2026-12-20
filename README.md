@@ -107,8 +107,8 @@ et de l'API (testé). Détails : [docs/architecture.md](docs/architecture.md). C
 ## Tests
 
 ```bash
-pytest -m "not slow"     # 238 tests, ~15 s : pendant le développement
-pytest                   # 260 tests, ~2 min : avant un commit (et en CI)
+pytest -m "not slow"     # 250 tests, ~15 s : pendant le développement
+pytest                   # 274 tests, ~2 min : avant un commit (et en CI)
 ```
 
 - Validation contre QuantLib (vanilles à 1e-8 ; critère du projet : 1e-4), parité call-put à 1e-10, cas limites à prix exact pour les Monte Carlo.

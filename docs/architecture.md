@@ -12,8 +12,8 @@ Conséquence vérifiée par les tests : le même produit a le même prix dans l'
 | `market/importer.py` | Lecture de tout fichier de prix (CSV, Excel) vers un format unique, avec rapport d'import | `read_price_file`, `load_price_files`, `ImportReport` |
 | `market/` (autres) | Données de marché : contrôles qualité, objets immuables, téléchargement | `MarketData`, `YieldCurve`, `MarketDataLoader`, `DataQualityChecker` |
 | `pricing/` | Valorisation et Greeks | `Instrument` (abstraite), 7 produits, `PRODUCTS`, `build(spec)` |
-| `risk/` | Book, stress, VaR, attribution de P&L | `Position`, `load_book`, `Scenario`, `run_stress`, `var_es`, `taylor_pnl` |
-| `backtest/` | Stratégies, moteur, métriques, walk-forward | `Strategy`, `SMACross`, `run_backtest`, `grid_search` |
+| `risk/` | Book, scénarios, limites, stress, VaR, attribution de P&L | `Position`, `load_book`, `load_scenarios`, `load_limits`, `Scenario`, `run_stress`, `var_es`, `taylor_pnl` |
+| `backtest/` | Stratégies, moteur, métriques, walk-forward, lots d'essais | `Strategy`, `SMACross`, `run_backtest`, `grid_search`, `run_batch` |
 | `storage.py` | Base SQLite : prix, métriques, exécutions | `upsert_prices`, `save_metrics`, `log_run`, `last_runs` |
 | `config.py` | Configuration YAML validée (pydantic) | `Settings`, `load_settings` |
 | `services.py` | Fonctions appelées par l'app et l'API, avec les unités d'affichage | `price`, `spot_vol_grid`, `stress_table`, `to_excel_bytes` |
@@ -38,7 +38,7 @@ Conséquence vérifiée par les tests : le même produit a le même prix dans l'
 | Étape | Bloquante | Point de sauvegarde |
 |---|---|---|
 | inputs (book, scénarios, limites) | oui | non |
-| market (instantané + contrôle de complétude) | oui | non |
+| market (instantané + contrôle de complétude : spot, vol, courbes de taux) | oui | non |
 | history (fichiers de prix → importateur → base → lecture) | non | non |
 | valuation | oui | oui |
 | stress | oui | oui |
