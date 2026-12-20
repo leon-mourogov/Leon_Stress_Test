@@ -48,3 +48,13 @@ def test_alert_on_empty_database(setup):
 
 def test_unreadable_config():
     assert watchdog.main("absent.yaml") == 2
+
+
+def test_cli_accepts_config_option_and_help(setup, capsys):
+    config, engine, _ = setup
+    log_run(engine, date.today(), datetime.now(), "OK", 1.0, 0, "")
+    assert watchdog.cli(["--config", str(config)]) in (0, 2)  # lit bien la configuration donnée
+    assert "configuration illisible" not in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exc:
+        watchdog.cli(["--help"])
+    assert exc.value.code == 0

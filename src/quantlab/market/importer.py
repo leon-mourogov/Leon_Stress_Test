@@ -30,7 +30,7 @@ from quantlab.market.quality import DataQualityChecker, Issue
 
 log = logging.getLogger(__name__)
 
-EXCEL_SUFFIXES = {".xlsx", ".xlsm", ".xls"}
+EXCEL_SUFFIXES = {".xlsx", ".xlsm"}
 DATE_COLUMNS = {"date", "dates", "jour", "day", "time", "time_period", "datetime", "timestamp", "as_of"}
 SERIES_COLUMNS = {"series", "serie", "série", "ticker", "symbol", "instrument", "underlying", "sous-jacent"}
 VALUE_COLUMNS = {
@@ -142,6 +142,11 @@ def _read_raw(source, name: str, report: ImportReport) -> pd.DataFrame:
         raw = path.read_bytes()
     else:  # bytes, ou objet fichier (téléversement dans l'application)
         raw = source if isinstance(source, bytes) else source.read()
+    if Path(name).suffix.lower() == ".xls":  # format binaire Excel 97-2003 : lecteur (xlrd) non installé
+        raise DataQualityError(
+            f"{name} : format .xls (Excel 97-2003) non pris en charge : "
+            "enregistrez le classeur en .xlsx ou .csv"
+        )
     if Path(name).suffix.lower() in EXCEL_SUFFIXES:
         report.layout, report.separator = "large (Excel)", None
         try:
@@ -198,7 +203,7 @@ def _parse_dates(values: pd.Series, report: ImportReport) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(dates)
 
 
-def _find_date_column(df: pd.DataFrame) -> str:
+def _find_date_column(df: pd.DataFrame, name: str = "fichier") -> str:
     for c in df.columns:
         if c.lower() in DATE_COLUMNS:
             return c
@@ -206,7 +211,7 @@ def _find_date_column(df: pd.DataFrame) -> str:
         sample = df[c].astype(str).str.strip().head(20)
         if pd.to_datetime(sample, errors="coerce", format="mixed", dayfirst=True).notna().mean() > 0.9:
             return c
-    raise DataQualityError("aucune colonne de dates reconnue (nommez-la 'date')")
+    raise DataQualityError(f"{name} : aucune colonne de dates reconnue (nommez-la 'date')")
 
 
 # ---------------------------------------------------------------- nombres
@@ -258,7 +263,7 @@ def read_price_file(source, name: str | None = None, jump: float = 0.20) -> tupl
     report = ImportReport(source=name)
     df = _read_raw(source, name, report)
 
-    date_col = _find_date_column(df)
+    date_col = _find_date_column(df, name)
     report.date_column = date_col
     values = df.drop(columns=date_col).astype(str).apply(lambda c: c.str.strip().str.lower())
     empty = values.isin(MISSING_TOKENS).all(axis=1) | (df[date_col].astype(str).str.strip() == "")

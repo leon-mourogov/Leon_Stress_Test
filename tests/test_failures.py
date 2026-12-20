@@ -82,3 +82,20 @@ def test_simulated_failure(case, tmp_path, monkeypatch, alerts):
     subject, body = alerts[0]
     assert ("ÉCHEC" if expected_code == EXIT_FAILED else "INCOMPLET") in subject
     assert expected in body  # l'alerte dit QUOI réparer, pas seulement « échec »
+
+
+def test_date_before_history_gives_partial_report(tmp_path, alerts):
+    """Aucun prix avant la date : la VaR manque (code 1), le reste du rapport sort."""
+    config, db_url = write_config(tmp_path)
+    assert rd.main(["--config", str(config), "--date", "2010-01-04"]) == EXIT_PARTIAL
+    assert list(last_runs(get_engine(db_url))["status"]) == ["PARTIAL"]
+    assert "Aucun prix historique" in alerts[0][1]
+
+
+def test_missing_rate_curve_is_reported_before_valuation(tmp_path, alerts):
+    config, db_url = write_config(tmp_path)
+    raw = yaml.safe_load(config.read_text(encoding="utf-8"))
+    raw["market"]["rates"] = {"EUR": 0.02}  # l'option de change du book a besoin du taux USD
+    config.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    assert rd.main(["--config", str(config), "--date", AS_OF]) == EXIT_FAILED
+    assert "taux USD" in alerts[0][1]

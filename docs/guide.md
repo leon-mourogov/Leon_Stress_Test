@@ -119,7 +119,8 @@ http://localhost:8501 :
 | Comparer | Deux produits côte à côte |
 
 Par défaut l'application lit `config/settings_demo.yaml`. Avec une autre configuration :
-`QUANTLAB_SETTINGS=config/settings.yaml streamlit run app/Pricer.py`.
+`QUANTLAB_SETTINGS=config/settings.yaml streamlit run app/Pricer.py` (voir section 7 : `config/settings.yaml`
+attend des fichiers de prix dans `data/`).
 
 ## 5. API
 
@@ -157,7 +158,12 @@ print(autocall.value(md), autocall.scenarios(md))
 | Scénarios de stress | `config/scenarios.json` (spot en relatif, vol en absolu, taux en points de base) |
 | Limites de risque | `config/limits.json` |
 | Fichiers de prix, marché du jour, VaR, alertes | `config/settings.yaml` / `config/settings_demo.yaml` |
-| Lots de backtests | `config/experiments.json` |
+| Lots de backtests | `config/experiments.json`, lancés par `python -m quantlab.backtest.registry` (résultats dans `results/`) |
+
+`config/settings.yaml` (utilisé par `scripts/run_daily.sh`, `scripts\run_daily.bat`, le planificateur et le
+watchdog) lit ses prix dans `data/`, dossier non versionné. Le créer avant le premier rapport, avec vos fichiers
+ou des données synthétiques : `python -m quantlab.make_sample_data data`. Sans lui, le rapport sort INCOMPLET
+(pas d'historique, donc pas de VaR).
 
 Tout est validé au chargement : une volatilité saisie en pourcentage ou un trade incomplet est refusé avec un
 message précis (`ConfigError : book.json, trade n°3 : ...`).
@@ -182,6 +188,8 @@ Greeks, stress, VaR, rapport, application et API le prennent en charge sans autr
 - **Planificateur de tâches (Windows)** : tâche hebdomadaire du lundi au vendredi à 7 h 30 lançant
   `scripts\run_daily.bat`.
 - **APScheduler** : `pip install -e ".[scheduler]" -c constraints.txt`, puis `python -m quantlab.pipelines.scheduler`.
+- **Heartbeat local** : `python -m quantlab.pipelines.watchdog [--config config/settings.yaml]` à 8 h 30 ;
+  code 2 et alerte si le rapport du jour ouvré précédent est absent ou en échec.
 
 ## 10. Problèmes fréquents
 
@@ -195,3 +203,5 @@ Greeks, stress, VaR, rapport, application et API le prennent en charge sans autr
 | ÉCHEC « dates illisibles » | Format de date inconnu | `python -m quantlab.market.importer fichier` pour voir ce qui est lu |
 | Le rapport ne se refait pas | Il existe déjà pour cette date | `--force` |
 | Page Rapports vide | Aucun rapport en base | Lancer un rapport (section 2) |
+| ÉCHEC « Donnée de marché manquante : taux USD » | Devise d'une position sans courbe dans `market.rates` | Ajouter le taux dans la configuration |
+| ÉCHEC « format .xls non pris en charge » | Classeur Excel 97-2003 | L'enregistrer en `.xlsx` ou `.csv` |

@@ -1,5 +1,6 @@
 """watchdog.py — heartbeat : à 8 h 30, le rapport du jour ouvré précédent est-il OK ? Sinon, alerte."""
 
+import argparse
 import sys
 
 from quantlab.alerts import send_alert
@@ -41,5 +42,18 @@ def main(config="config/settings.yaml", today=None):
     return 2
 
 
+def cli(argv=None):
+    """python -m quantlab.pipelines.watchdog [--config config/settings.yaml]"""
+    p = argparse.ArgumentParser(
+        prog="python -m quantlab.pipelines.watchdog",
+        description="Heartbeat : alerte si le rapport du jour ouvré précédent est absent ou en échec.",
+        epilog="Codes de sortie : 0 = rapport OK, 2 = alerte.",
+    )
+    p.add_argument("config_pos", nargs="?", metavar="CONFIG", help=argparse.SUPPRESS)  # ancien usage
+    p.add_argument("--config", help="fichier de configuration YAML (défaut : config/settings.yaml)")
+    args = p.parse_args(argv)
+    return main(args.config or args.config_pos or "config/settings.yaml")
+
+
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:2]))
+    sys.exit(cli())
